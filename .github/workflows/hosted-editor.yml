@@ -143,7 +143,12 @@ jobs:
         if: ${{ inputs.stage == 'preview' }}
         working-directory: ${{ runner.temp }}/present
         run: |
-          firebase hosting:channel:deploy "$CHANNEL" --only "$PRESENT_SITE" --expires 7d --json --project "$PROJECT" > "$RUNNER_TEMP/present-deploy.json"
+          # a channel deploy can fail on a passing network or Firebase error: try up to 3 times before the release fails
+          for attempt in 1 2 3; do
+            firebase hosting:channel:deploy "$CHANNEL" --only "$PRESENT_SITE" --expires 7d --json --project "$PROJECT" > "$RUNNER_TEMP/present-deploy.json" && break
+            [ "$attempt" = 3 ] && { cat "$RUNNER_TEMP/present-deploy.json" >&2; exit 1; }
+            echo "channel deploy failed (attempt $attempt), trying again" >&2; sleep 20
+          done
           cat "$RUNNER_TEMP/present-deploy.json"
           node -e '
             const fs = require("fs");
@@ -163,7 +168,12 @@ jobs:
         if: ${{ inputs.stage == 'preview' }}
         working-directory: ${{ runner.temp }}/site
         run: |
-          firebase hosting:channel:deploy "$CHANNEL" --only "$SITE" --expires 7d --json --project "$PROJECT" > "$RUNNER_TEMP/deploy.json"
+          # a channel deploy can fail on a passing network or Firebase error: try up to 3 times before the release fails
+          for attempt in 1 2 3; do
+            firebase hosting:channel:deploy "$CHANNEL" --only "$SITE" --expires 7d --json --project "$PROJECT" > "$RUNNER_TEMP/deploy.json" && break
+            [ "$attempt" = 3 ] && { cat "$RUNNER_TEMP/deploy.json" >&2; exit 1; }
+            echo "channel deploy failed (attempt $attempt), trying again" >&2; sleep 20
+          done
           cat "$RUNNER_TEMP/deploy.json"
           url=$(node -e '
             const fs = require("fs");
